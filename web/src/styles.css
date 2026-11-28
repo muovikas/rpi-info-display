@@ -1,0 +1,876 @@
+/* ---------- Colors (dark theme, easy on an always-on screen) ---------- */
+:root {
+  --bg: #0d1117; /* screen background */
+  --box: #161b22; /* box background */
+  --border: #262c36;
+  --text: #e6edf3;
+  --muted: #8b949e;
+  --accent: #58a6ff;
+  --gap: 12px;
+  /* electricity price levels */
+  --price-low: #3fb950;
+  --price-mid: #d29922;
+  --price-high: #f85149;
+  /* a heater that is on */
+  --heat: #f0883e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  color: var(--text);
+  font-family: 'Segoe UI', Roboto, 'DejaVu Sans', sans-serif;
+  overflow: hidden; /* never show scrollbars on the display */
+}
+
+/* Hide the mouse pointer only on a touch screen (the Pi). The browser
+   reports a finger as a "coarse" pointer that can't hover; on a PC with a
+   mouse the pointer stays visible. */
+@media (pointer: coarse) and (hover: none) {
+  html,
+  body,
+  .tab {
+    cursor: none;
+  }
+}
+
+/* ---------- The whole display: tab rail + selected screen ---------- */
+.app {
+  width: 1280px;
+  height: 800px;
+  display: flex;
+  background: var(--bg);
+
+  /* Centered in the window; scaled down on a smaller PC window
+     (--scale is set by lib/fitScreen.ts, it is 1 on the Pi). Turned upside
+     down by --rotate (?rotate=180, also from fitScreen.ts). */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(var(--scale, 1))
+    rotate(var(--rotate, 0deg));
+}
+/* The screens lie on top of each other; only the selected one is drawn. */
+.pages {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.page {
+  position: absolute;
+  inset: 0;
+}
+.page[hidden] {
+  /* Not "display: none": with content-visibility the browser keeps the
+     hidden screen's layout and skips only drawing it, so switching tabs is
+     quick even on the Pi. */
+  display: block;
+  content-visibility: hidden;
+  pointer-events: none; /* touches go to the visible screen */
+}
+
+/* ---------- Tab rail (left edge) ---------- */
+.tab-rail {
+  width: 72px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: var(--gap) 0 var(--gap) var(--gap);
+}
+.tab {
+  height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation; /* no double-tap zoom delay on touch */
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab.active {
+  background: var(--box);
+  border-color: var(--border);
+  color: var(--accent);
+}
+.tab-icon {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tab-label {
+  font-size: 13px;
+}
+
+/* ---------- Info screen grid ----------
+   Matches the sketch in Schema.md:
+     clock    | weather
+     calendar | bus
+     calendar | power
+     ticker   (full width)
+*/
+.screen {
+  height: 100%;
+  padding: var(--gap);
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: 530px 1fr;
+  grid-template-rows: 280px 1fr 1fr 52px;
+  grid-template-areas:
+    'clock    weather'
+    'calendar bus'
+    'calendar power'
+    'ticker   ticker';
+}
+
+.box-clock {
+  grid-area: clock;
+}
+.box-weather {
+  grid-area: weather;
+}
+.box-calendar {
+  grid-area: calendar;
+  display: flex;
+  flex-direction: column;
+}
+.box-bus {
+  grid-area: bus;
+}
+.box-power {
+  grid-area: power;
+}
+.box-ticker {
+  grid-area: ticker;
+}
+
+.box {
+  position: relative; /* lets small notes be placed in a corner */
+  background: var(--box);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  overflow: hidden;
+}
+
+h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Clock box ---------- */
+.time {
+  font-size: 120px;
+  font-weight: 300;
+  line-height: 1;
+  font-variant-numeric: tabular-nums; /* digits don't jump around */
+}
+.date {
+  font-size: 30px;
+  margin-top: 6px;
+}
+.date::first-letter {
+  text-transform: uppercase;
+}
+.nameday {
+  font-size: 22px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.nameday-names {
+  color: var(--text);
+}
+/* The clock takes the room it needs; sunrise and sunset fill the rest. */
+.clock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sky-summary {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 20px;
+  white-space: nowrap;
+}
+.sky-summary dt {
+  color: var(--muted);
+}
+.sky-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.flagday {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  margin-top: 8px;
+  color: var(--accent);
+}
+.flag {
+  width: 36px;
+  height: 22px;
+  flex: none;
+  border-radius: 2px;
+}
+
+/* Data source credit in a box's top right corner (required by licences). */
+.source-note {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Bus departures ---------- */
+.departures {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.departure {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 3px 0;
+  font-size: 22px;
+}
+.bus-line {
+  min-width: 52px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+  text-align: center;
+}
+.bus-headsign {
+  flex: 1;
+}
+.bus-stop {
+  font-size: 16px;
+  color: var(--muted);
+}
+.bus-time {
+  min-width: 92px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bus-realtime {
+  margin-right: 6px;
+  font-size: 12px;
+  vertical-align: middle;
+  color: var(--price-low);
+}
+
+/* ---------- Weather ---------- */
+.weather-now {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.weather-icon {
+  flex: none;
+}
+.weather-now-temp {
+  font-size: 64px;
+  font-weight: 300;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.weather-now-details {
+  margin-left: 8px;
+}
+.weather-now-text {
+  font-size: 22px;
+}
+.weather-now-extra {
+  display: flex;
+  gap: 18px;
+  margin-top: 6px;
+  font-size: 17px;
+  color: var(--muted);
+}
+.wind-arrow {
+  display: inline-block;
+  margin-right: 4px;
+  color: var(--text);
+}
+.forecast {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.forecast-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 70px;
+}
+.forecast-label {
+  font-size: 17px;
+  color: var(--muted);
+}
+.forecast-label::first-letter {
+  text-transform: uppercase;
+}
+.forecast-temp {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.forecast-min {
+  font-size: 16px;
+  color: var(--muted);
+}
+.forecast-divider {
+  width: 1px;
+  background: var(--border);
+}
+
+/* ---------- Electricity ---------- */
+.price-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  font-size: 17px;
+  color: var(--muted);
+  /* Always one line: a second line would push the chart's time axis out of
+     the box. Long values (e.g. negative prices) shorten the VAT note instead. */
+  white-space: nowrap;
+}
+.price-stats > * {
+  flex-shrink: 0;
+}
+.price-now {
+  font-size: 20px;
+  color: var(--text);
+}
+.price-now-value {
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+}
+.price-vat {
+  margin-left: auto;
+  font-size: 14px;
+  /* The only part that may shrink: cut with "…" when space runs out. */
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.price-chart {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.price-bar.low,
+.price-now-value.low {
+  fill: var(--price-low);
+  color: var(--price-low);
+}
+.price-bar.mid,
+.price-now-value.mid {
+  fill: var(--price-mid);
+  color: var(--price-mid);
+}
+.price-bar.high,
+.price-now-value.high {
+  fill: var(--price-high);
+  color: var(--price-high);
+}
+.price-bar.past {
+  opacity: 0.3;
+}
+.price-bar.current {
+  fill: var(--text);
+}
+.price-zero,
+.price-day-line {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+.price-day-line {
+  stroke-dasharray: 3 3;
+}
+.price-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.price-label {
+  font-size: 13px;
+  fill: var(--muted);
+}
+
+/* ---------- Calendar ---------- */
+.cal-day {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--accent);
+  margin: 12px 0 4px;
+}
+.cal-day::first-letter {
+  text-transform: uppercase;
+}
+/* The list fills the box below the title; CalendarBox measures whether it
+   sticks out (min-height: 0 lets it be smaller than its content). */
+.cal-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.cal-list > div:first-child .cal-day {
+  margin-top: 0; /* no gap above the first day */
+}
+.cal-event {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 23px;
+  padding: 3px 0 3px 10px;
+  border-left: 3px solid transparent;
+}
+.cal-event.ongoing {
+  border-left-color: var(--accent); /* the event happening now */
+}
+.cal-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+.cal-time {
+  flex: none;
+  min-width: 140px;
+  font-size: 19px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.cal-more {
+  margin-top: 8px;
+  padding-left: 13px;
+  font-size: 17px;
+  color: var(--muted);
+}
+.cal-title {
+  /* Long titles wrap to a second line; beyond that they end with "…".
+     ("-webkit-box" + line-clamp is how browsers limit the number of lines.) */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere; /* a very long word may break too */
+}
+
+/* ---------- Home screen: floor plan ---------- */
+.home-screen {
+  height: 100%;
+  padding: var(--gap);
+}
+.box-home {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.floorplan {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin-top: 8px;
+}
+.plan-terrace {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.plan-room {
+  fill: var(--bg);
+  stroke: var(--border);
+  stroke-width: 3;
+}
+.plan-wall {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 7;
+}
+.plan-name {
+  font-size: 13px;
+  fill: var(--muted);
+}
+.plan-name.only {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.plan-temp {
+  font-size: 30px;
+  fill: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.plan-temp.small {
+  font-size: 19px;
+}
+.plan-temp.cold {
+  fill: var(--accent);
+}
+.plan-temp.warm {
+  fill: var(--price-high);
+}
+.plan-humidity {
+  font-size: 14px;
+  fill: var(--muted);
+}
+/* A sensor that is set up but gives no reading (dead battery etc.) */
+.plan-temp.fault,
+.plan-humidity.fault,
+.plan-fault {
+  fill: var(--price-mid); /* amber: needs attention */
+}
+.plan-fault {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+/* Heater on a smart plug: symbol + watts while it is on */
+.plan-heater {
+  --heater-color: var(--heat);
+}
+.plan-heater.idle {
+  --heater-color: var(--muted); /* plug on, thermostat keeps it idle */
+}
+.plan-heater.fault {
+  --heater-color: var(--price-mid);
+}
+.plan-heater-icon {
+  fill: none;
+  stroke: var(--heater-color);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.plan-heater-text {
+  font-size: 15px;
+  fill: var(--heater-color);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Ticker ---------- */
+.box-ticker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  font-size: 20px;
+}
+.ticker-label {
+  flex: none;
+  font-weight: 700;
+  color: var(--accent);
+}
+.ticker {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ticker-track {
+  display: inline-flex;
+  animation: ticker linear infinite; /* duration set per text length */
+  will-change: transform;
+}
+.ticker-copy {
+  display: inline-flex;
+}
+.ticker-item::after {
+  content: '•';
+  margin: 0 28px;
+  color: var(--muted);
+}
+@keyframes ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- Sky screen ----------
+     sun     | moon    | aurora
+     planets | planets | events
+*/
+.sky-screen {
+  height: 100%;
+  padding: var(--gap);
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(6, 1fr);
+  grid-template-rows: 350px 1fr;
+  grid-template-areas:
+    'sun sun moon moon aurora aurora'
+    'planets planets planets events events events';
+}
+.box-sun {
+  grid-area: sun;
+}
+.box-moon {
+  grid-area: moon;
+}
+.box-aurora {
+  grid-area: aurora;
+}
+.box-planets {
+  grid-area: planets;
+}
+.box-events {
+  grid-area: events;
+}
+.sky-big {
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 14px;
+}
+.sky-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 19px;
+}
+.sky-facts dt {
+  color: var(--muted);
+}
+.sky-facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sky-note {
+  margin: 14px 0 0;
+  font-size: 17px;
+  color: var(--muted);
+}
+.sky-source {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.moon-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.moon-disc {
+  width: 96px;
+  height: 96px;
+  flex: none;
+}
+.moon-dark {
+  fill: var(--border);
+}
+.moon-lit {
+  fill: var(--text);
+}
+.moon-name {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.moon-lit-share {
+  font-size: 18px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.aurora-chance {
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1.2;
+  margin-bottom: 16px;
+}
+.aurora-unlikely {
+  color: var(--muted);
+}
+.aurora-possible {
+  color: var(--accent);
+}
+.aurora-likely {
+  color: #3fb950; /* the green of the aurora */
+}
+.sky-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 19px;
+}
+.sky-row {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+}
+.sky-row-off {
+  color: var(--muted);
+}
+.sky-row-name {
+  flex: none;
+  width: 100px;
+}
+.sky-row-date {
+  flex: none;
+  width: 92px;
+  font-variant-numeric: tabular-nums;
+}
+.sky-event {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sky-event-note {
+  font-size: 15px;
+  color: var(--muted);
+}
+.sky-row-count {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Settings screen: screen brightness ---------- */
+.settings-screen {
+  height: 100%;
+  padding: var(--gap);
+}
+.box-settings {
+  height: 100%;
+}
+.settings {
+  max-width: 760px;
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 26px;
+}
+.settings-label {
+  width: 170px;
+  flex: none;
+}
+.settings-value {
+  width: 90px;
+  text-align: right;
+}
+/* A big slider for a finger: the browser's own look is too small, so it is
+   drawn here ("appearance: none" turns the built-in drawing off). */
+.settings-slider {
+  flex: 1;
+  height: 56px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  touch-action: none; /* dragging moves the slider, not the page */
+}
+.settings-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--border);
+}
+.settings-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  margin-top: -17px; /* centers the thumb on the track */
+  border-radius: 50%;
+  background: var(--accent);
+}
+.settings-stepper {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.settings-button {
+  width: 72px;
+  height: 56px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 30px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-button:active {
+  border-color: var(--accent);
+}
+.settings-time {
+  width: 100px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.settings-status {
+  margin: 12px 0 0;
+  font-size: 22px;
+}
+
+/* Night brightness below 0 %: darkens the whole display (see Dimmer.tsx). */
+.dimmer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: #000;
+  pointer-events: none; /* touches go through to the screen under it */
+}
+.settings-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+/* ---------- Placeholders (removed as steps get done) ---------- */
+.placeholder {
+  opacity: 0.45;
+}
+.todo {
+  color: var(--muted);
+  font-style: italic;
+  margin: 8px 0 0;
+}
+.box-ticker .todo {
+  margin: 0;
+}

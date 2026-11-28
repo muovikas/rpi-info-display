@@ -1,0 +1,5 @@
+{
+  "host": "infodisplay.local",
+  "user": "pi",
+  "arch": "arm64"
+}

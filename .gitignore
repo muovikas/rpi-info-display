@@ -1,0 +1,32 @@
+build/
+.env
+
+# Brightness settings saved by the backend when run on the PC
+server/brightness.json
+server/brightness.json.tmp
+
+# Your Pi's address (copy from deploy.config.example.json)
+scripts/deploy.config.json
+
+# Hardware docs, enclosure models and the source floor plan image are kept
+# locally
+10_1dp-caplcd.pdf
+Waveshare+Enclosure_stls/
+Waveshare+Enclosure_stls.zip
+pohjakuva.png
+10_1DP-CAPLCD_3D.zip
+raspberry-pi-3-b-1.snapshot.8.zip
+3M Claw template.stl
+Raspberry Pi 4 Model B.STEP
+
+# Name days typed in from a printed calendar, and its scans. The list is
+# © Helsingin yliopisto: for this display only, not for the repo.
+server/namedays.json
+IMG_4449.jpeg
+IMG_4450.jpeg
+
+# Enclosure: Python environment, vendor 3D models and generated files
+enclosure/.venv/
+enclosure/models/
+enclosure/out/
+__pycache__/

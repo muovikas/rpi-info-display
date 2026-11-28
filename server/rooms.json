@@ -1,0 +1,42 @@
+{
+  "rooms": [
+    {
+      "id": "olohuone",
+      "temperature": "sensor.living_room_temperature",
+      "humidity": "sensor.living_room_humidity"
+    },
+    {
+      "id": "keittio",
+      "temperature": "sensor.kitchen_temperature",
+      "humidity": ""
+    },
+    {
+      "id": "makuuhuone",
+      "temperature": "sensor.bedroom_temperature",
+      "humidity": "sensor.bedroom_humidity"
+    },
+    { "id": "tyohuone", "temperature": "", "humidity": "" },
+    {
+      "id": "kylpyhuone",
+      "temperature": "sensor.bathroom_temperature",
+      "humidity": "sensor.bathroom_humidity"
+    },
+    { "id": "sauna", "temperature": "", "humidity": "" },
+    { "id": "eteinen", "temperature": "", "humidity": "" },
+    { "id": "wc", "temperature": "", "humidity": "" },
+    {
+      "id": "varasto",
+      "temperature": "sensor.shed_temperature",
+      "humidity": "sensor.shed_humidity",
+      "heater": {
+        "switch": "switch.shed_heater_plug",
+        "power": "sensor.shed_heater_plug_power"
+      }
+    },
+    {
+      "id": "ulkona",
+      "temperature": "sensor.outdoor_temperature",
+      "humidity": "sensor.outdoor_humidity"
+    }
+  ]
+}
